@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会議室予約システム｜トップ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: #f0f2f5; min-height: 100vh;
+  }
+  header {
+    background: #1a2a6c; color: #fff; padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  header h1 { font-size: 1.2rem; }
+  .user-info { font-size: .85rem; display: flex; align-items: center; gap: 12px; }
+  .user-info a { color: #ffd54f; text-decoration: none; font-weight: bold; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  h2 { font-size: 1.05rem; margin: 24px 0 12px; color: #333;
+       border-left: 4px solid #1a2a6c; padding-left: 8px; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .room-card {
+    background: #fff; border-radius: 10px; padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08); text-align: center;
+  }
+  .room-card h3 { font-size: 1.2rem; margin-bottom: 6px; color: #1a2a6c; }
+  .room-card p { color: #555; margin-bottom: 14px; }
+  .room-card a {
+    display: inline-block; background: #1a2a6c; color: #fff; text-decoration: none;
+    padding: 10px 28px; border-radius: 8px; font-size: .95rem;
+  }
+  .room-card a:hover { background: #2c3f8f; }
+  table { width: 100%; border-collapse: collapse; background: #fff;
+          border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: .9rem; }
+  th { background: #e8eaf6; color: #1a2a6c; }
+  .cancel-btn {
+    background: #c62828; color: #fff; border: none; padding: 6px 14px;
+    border-radius: 6px; cursor: pointer; font-size: .85rem;
+  }
+  .cancel-btn:hover { background: #e53935; }
+  .empty { color: #888; font-size: .9rem; padding: 16px; background: #fff;
+           border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>会議室予約システム</h1>
+    <div class="user-info">
+      <span>{{ session.name }}（{{ session.department }}）　{{ session.email }}</span>
+      <a href="{{ url_for('logout') }}">ログアウト</a>
+    </div>
+  </header>
+  <main>
+    <h2>会議室一覧</h2>
+    <div class="rooms">
+      {% for room in rooms %}
+      <div class="room-card">
+        <h3>{{ room.name }}</h3>
+        <p>定員{{ room.capacity }}人</p>
+        <a href="{{ url_for('reserve_page', room_id=room.id) }}">予約する</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h2>マイ予約</h2>
+    {% if my_reservations %}
+    <table>
+      <tr><th>日付</th><th>会議室</th><th>時間</th><th>人数</th><th></th></tr>
+      {% for r in my_reservations %}
+      <tr>
+        <td>{{ r.res_date }}</td>
+        <td>{{ r.room_name }}</td>
+        <td>{{ slot_label(r.start_slot) }}〜{{ slot_label(r.end_slot) }}</td>
+        <td>{{ r.people }}人</td>
+        <td>
+          <form method="post" action="{{ url_for('cancel_reservation', res_id=r.id) }}"
+                onsubmit="return confirm('{{ r.room_name }}の{{ r.res_date }} {{ slot_label(r.start_slot) }}〜{{ slot_label(r.end_slot) }}の予約を取り消します。よろしいですか？');">
+            <button type="submit" class="cancel-btn">取り消す</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="empty">現在予約はありません。</p>
+    {% endif %}
+  </main>
+  {% for category, msg in get_flashed_messages(with_categories=true) %}
+  <script>alert({{ msg|tojson }});</script>
+  {% endfor %}
+</body>
+</html>

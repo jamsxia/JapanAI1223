@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会議室予約システム｜ログイン</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    padding: 40px; width: 100%; max-width: 460px;
+  }
+  h1 { font-size: 1.5rem; text-align: center; margin-bottom: 8px; color: #1a2a6c; }
+  .sub { text-align: center; color: #666; font-size: .9rem; margin-bottom: 24px; }
+  label { display: block; font-weight: bold; margin-bottom: 6px; font-size: .9rem; }
+  input[type=email] {
+    width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px;
+    font-size: 1rem; margin-bottom: 16px;
+  }
+  button {
+    width: 100%; padding: 12px; background: #1a2a6c; color: #fff; border: none;
+    border-radius: 8px; font-size: 1rem; cursor: pointer;
+  }
+  button:hover { background: #2c3f8f; }
+  .hint {
+    margin-top: 24px; background: #f5f7fa; border-radius: 8px; padding: 16px;
+    font-size: .8rem; color: #555;
+  }
+  .hint h2 { font-size: .85rem; margin-bottom: 8px; color: #1a2a6c; }
+  .hint ul { list-style: none; }
+  .hint li { padding: 2px 0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>会議室予約システム</h1>
+    <p class="sub">社内専用｜登録済みメールアドレスでログインしてください</p>
+    <form method="post">
+      <label for="email">メールアドレス</label>
+      <input type="email" id="email" name="email"
+             placeholder="example@sample-corp.co.jp">
+      <button type="submit">ログイン</button>
+    </form>
+    <div class="hint">
+      <h2>デモ用アカウント（サンプル）</h2>
+      <ul>
+        {% for email, name, dept in demo_accounts %}
+        <li>{{ email }}（{{ name }}／{{ dept }}）</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% for category, msg in get_flashed_messages(with_categories=true) %}
+  <script>alert({{ msg|tojson }});</script>
+  {% endfor %}
+</body>
+</html>

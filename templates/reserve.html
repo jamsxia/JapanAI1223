@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会議室予約システム｜{{ room.name }} 予約</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: #f0f2f5; min-height: 100vh;
+  }
+  header {
+    background: #1a2a6c; color: #fff; padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { font-size: 1.2rem; }
+  header a { color: #ffd54f; text-decoration: none; font-weight: bold; font-size: .9rem; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+  .room-info {
+    background: #fff; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  .room-info h2 { color: #1a2a6c; font-size: 1.2rem; }
+  .room-info p { color: #555; font-size: .9rem; margin-top: 4px; }
+  .form-panel {
+    background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end;
+  }
+  .field label { display: block; font-size: .85rem; font-weight: bold; margin-bottom: 4px; }
+  .field input {
+    padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: .95rem;
+  }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: .85rem; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 16px; height: 16px; border-radius: 3px; display: inline-block; }
+  .sw-available { background: #2e9e4f; }
+  .sw-others { background: #1a1a1a; }
+  .sw-own { background: #6fa8ff; }
+  .sw-past { background: #cfcfcf; }
+  .sw-selected { background: #f9a825; }
+  table { width: 100%; border-collapse: collapse; background: #fff;
+          border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  th, td { padding: 7px 12px; border-bottom: 1px solid #f0f0f0; font-size: .88rem; }
+  th { background: #e8eaf6; color: #1a2a6c; text-align: left; }
+  tr.slot { cursor: pointer; }
+  tr.slot td.status-available { color: #2e9e4f; font-weight: bold; }
+  tr.slot td.status-others { background: #1a1a1a; color: #fff; }
+  tr.slot td.status-own { background: #6fa8ff; color: #fff; }
+  tr.slot td.status-past { background: #cfcfcf; color: #777; }
+  tr.slot.disabled { cursor: not-allowed; }
+  tr.slot.selected td { background: #f9a825; color: #fff; font-weight: bold; }
+  .range-label {
+    margin: 14px 0; padding: 10px 14px; background: #fff8e1; border-radius: 8px;
+    font-size: .9rem; color: #6d4c00;
+  }
+  .submit-btn {
+    display: block; width: 100%; padding: 13px; background: #1a2a6c; color: #fff;
+    border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 8px;
+  }
+  .submit-btn:hover { background: #2c3f8f; }
+  .submit-btn:disabled { background: #9e9e9e; cursor: default; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>{{ room.name }} の予約</h1>
+    <a href="{{ url_for('main_page') }}">← メインページへ戻る</a>
+  </header>
+  <main>
+    <div class="room-info">
+      <h2>{{ room.name }}</h2>
+      <p>定員：{{ room.capacity }}人　｜　利用時間：10:00〜19:00（15分単位）</p>
+    </div>
+
+    <form id="reserve-form" method="post"
+          action="{{ url_for('reserve_submit', room_id=room.id) }}">
+      <div class="form-panel">
+        <div class="field">
+          <label for="date">予約日</label>
+          <!-- ブラウザ標準（英語）のバリデーション吹き出しを出さず、
+               すべてサーバー側の日本語ポップアップで判定するため
+               required/min/max 属性は付けない -->
+          <input type="date" id="date" name="date" value="{{ res_date }}">
+        </div>
+        <div class="field">
+          <label for="people">利用人数（定員 {{ room.capacity }}人）</label>
+          <input type="number" id="people" name="people" value="{{ people }}">
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="swatch sw-available"></i>空き（クリックで選択）</span>
+        <span><i class="swatch sw-others"></i>使用中（他の予約）</span>
+        <span><i class="swatch sw-own"></i>あなたの予約</span>
+        <span><i class="swatch sw-past"></i>経過</span>
+        <span><i class="swatch sw-selected"></i>選択中</span>
+      </div>
+
+      <table>
+        <tr><th>時間</th><th>状態</th></tr>
+        {% for i in range(total_slots) %}
+        {% set st = statuses[i] %}
+        <tr class="slot {% if st != 'available' %}disabled{% endif %}"
+            data-slot="{{ i }}" data-status="{{ st }}">
+          <td>{{ slot_label(i) }}〜{{ slot_label(i + 1) }}</td>
+          <td class="status-{{ st }}">{{ status_text[st] }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+
+      <div class="range-label" id="range-label">予約時間帯が選択されていません</div>
+      <input type="hidden" name="start_slot" id="start_slot" value="">
+      <input type="hidden" name="end_slot" id="end_slot" value="">
+      <button type="submit" class="submit-btn">この内容で予約する</button>
+    </form>
+  </main>
+
+  <script>
+    const labelText = [{% for i in range(total_slots + 1) %}"{{ slot_label(i) }}",{% endfor %}];
+    let selStart = null, selEnd = null;
+
+    function refresh() {
+      document.querySelectorAll('tr.slot').forEach(tr => {
+        const i = parseInt(tr.dataset.slot, 10);
+        tr.classList.toggle('selected',
+          selStart !== null && i >= selStart && i <= selEnd && tr.dataset.status === 'available');
+      });
+      const label = document.getElementById('range-label');
+      document.getElementById('start_slot').value = selStart === null ? '' : selStart;
+      // サーバー側のend_slotは「終端を含まない」仕様。
+      // 選択はselEndを含むのでselEnd+1を送る
+      // （1スロットだけ選択した時にstart==endとなり「予約時間が不正」
+      //   ポップアップが出るバグの修正）
+      document.getElementById('end_slot').value = selEnd === null ? '' : selEnd + 1;
+      if (selStart === null) {
+        label.textContent = '予約時間帯が選択されていません';
+      } else {
+        const mins = (selEnd - selStart) * 15;
+        label.textContent = '選択中：' + labelText[selStart] + '〜' + labelText[selEnd + 1]
+          + '（' + (selEnd - selStart) + 'スロット／' + mins + '分）';
+      }
+    }
+
+    function slotStatus(i) {
+      const tr = document.querySelector('tr.slot[data-slot="' + i + '"]');
+      return tr ? tr.dataset.status : 'past';
+    }
+
+    document.querySelectorAll('tr.slot').forEach(tr => {
+      tr.addEventListener('click', () => {
+        const i = parseInt(tr.dataset.slot, 10);
+        const st = tr.dataset.status;
+        if (st === 'others') {
+          alert('この時間帯は既に他のユーザーが予約しています。重複する予約はできません。');
+          return;
+        }
+        if (st === 'own') {
+          alert('これはあなたの既存予約の時間帯です。重複する予約はできません。');
+          return;
+        }
+        if (st === 'past') {
+          alert('この時間帯は既に経過しています。予約できません。');
+          return;
+        }
+        // 新しい選択範囲（両端を含む）を計算
+        let newStart = i, newEnd = i;
+        if (selStart !== null) {
+          if (i > selStart && i < selEnd) {
+            return; // 現在の選択範囲内のクリック：変更なし
+          }
+          newStart = Math.min(selStart, i);
+          newEnd = Math.max(selEnd, i);
+        }
+        // 選択範囲に予約済み／経過の時間帯が含まれる場合は弾く（重複選択の防止）
+        for (let k = newStart; k <= newEnd; k++) {
+          const s = slotStatus(k);
+          if (s === 'available') continue;
+          if (s === 'past') {
+            alert('選択範囲に既に経過した時間帯が含まれています。'
+                + '空き時間（緑）のみ選択できます。');
+          } else {
+            alert('選択範囲に既に予約済みの時間帯（'
+                + (s === 'own' ? 'あなたの予約' : '他のユーザーの予約')
+                + '）が含まれています。重複する選択はできません。'
+                + '連続する空き時間のみ選択できます。');
+          }
+          return;
+        }
+        selStart = newStart;
+        selEnd = newEnd;
+        refresh();
+      });
+    });
+
+    document.getElementById('date').addEventListener('change', function () {
+      location.href = '{{ url_for("reserve_page", room_id=room.id) }}?date=' + this.value
+                    + '&people=' + encodeURIComponent(document.getElementById('people').value);
+    });
+
+    document.getElementById('reserve-form').addEventListener('submit', function (e) {
+      if (selStart === null) {
+        e.preventDefault();
+        alert('予約する時間帯を選択してください。');
+        return;
+      }
+      // 二重送信の防止（重複して「既に予約済み」ポップアップが出るのを防ぐ）
+      const btn = document.querySelector('.submit-btn');
+      btn.disabled = true;
+      btn.textContent = '予約処理中…';
+    });
+  </script>
+
+  {% for category, msg in get_flashed_messages(with_categories=true) %}
+  <script>alert({{ msg|tojson }});</script>
+  {% endfor %}
+</body>
+</html>

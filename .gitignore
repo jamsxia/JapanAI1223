@@ -1,0 +1,6 @@
+# SQLite database (auto-created on first run; delete to reset)
+meeting.db
+
+# Python
+__pycache__/
+*.pyc
